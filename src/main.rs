@@ -3,7 +3,7 @@ use clap::Parser;
 use serde_json::{Value, json};
 use std::{env, process};
 use serde::Deserialize;
-// use std::io;
+use std::io;
 use std::io::Read;
 use std::fs::File;
 
@@ -12,12 +12,6 @@ struct Arguments {
     path: String,
 }
 
-fn read_file(path: &str) -> Result<String, io::Error> {
-    let mut file = File::open(path)?;
-    let mut contents = String::new();
-    file.read_to_string(&mut contents)?;
-    Ok(contents)
-}
 
 #[derive(Parser)]
 #[command(author, version, about)]
@@ -85,9 +79,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !tool_calls.is_empty() {
             if let Some(function_name) = tool_calls[0]["function"]["name"].as_str() {
                 if function_name == "Read" {
-                    let args = tool_calls[0]["function"]["arguments"].as_str().unwrap(); 
+                    let args = tool_calls[0]["function"]["arguments"].as_str()?; 
                     let args: Arguments = serde_json::from_str(args).expect("JSON was not well-formatted");
-                    println!("{}", read_file(&args.path).unwrap());
+                    println!("{}", std::fs::read_to_string(&args.path)?);
                 }
             } 
         }
