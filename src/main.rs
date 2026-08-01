@@ -79,7 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !tool_calls.is_empty() {
             if let Some(function_name) = tool_calls[0]["function"]["name"].as_str() {
                 if function_name == "Read" {
-                    let args = tool_calls[0]["function"]["arguments"].as_str().ok_or("Missing arguments"); 
+                    let args = tool_calls[0]["function"]["arguments"].as_str().unwrap(); 
                     let args: Arguments = serde_json::from_str(args).expect("JSON was not well-formatted");
                     println!("{}", std::fs::read_to_string(&args.path)?);
                 }
