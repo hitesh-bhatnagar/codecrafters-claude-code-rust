@@ -18,6 +18,10 @@ struct Args {
     prompt: String,
 }
 
+let mut messages = vec![
+    json!({"role": "user","content": args.prompt })
+];c
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
@@ -80,6 +84,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let args = tool_calls[0]["function"]["arguments"].as_str().unwrap(); 
                     let args: Arguments = serde_json::from_str(args).expect("JSON was not well-formatted");
                     println!("{}", std::fs::read_to_string(&args.path)?);
+                    
                 }
             } 
         }
@@ -87,5 +92,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     else if let Some(content) = response["choices"][0]["message"]["content"].as_str() {
         println!("{}", content);
     }
+
+
+
     Ok(())
 }
