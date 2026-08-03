@@ -70,9 +70,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         let response: Value = client.chat().create_byot(request_body).await?;
 
-        let assistant_msg = response["choices"][0]["messages"].clone();
+        let assistant_msg = response["choices"][0]["message"].clone();
 
-        messages.push(assistant_msg);
+        messages.push(assistant_msg.clone());
         
         if let Some(tool_calls) = assistant_msg["tool_calls"].as_array() {
             for tool_call in tool_calls {
