@@ -18,10 +18,6 @@ struct Args {
     prompt: String,
 }
 
-let mut messages = vec![
-    json!({"role": "user","content": args.prompt })
-];c
-
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
@@ -40,60 +36,64 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = Client::with_config(config);
 
-    #[allow(unused_variables)]
-    let response: Value = client
-        .chat()
-        .create_byot(json!({
-            "messages": [
-                {
-                    "role": "user",
-                    "content": args.prompt
-                }
-            ],
-            "model": "anthropic/claude-haiku-4.5",
-            "tools": [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "Read",
-                        "description": "Read and return the contents of a file",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "path": {
-                                    "type": "string",
-                                    "description": "The path to the file to read"
-                                }
-                            },
-                            "required": ["path"]
+    let tools = json!([
+        {
+            "type": "function",
+            "function": {
+                "name": "Read",
+                "description": "Read and return the contents of a file",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {
+                            "type": "string",
+                            "description": "The path to the file to read"
                         }
-                    }
+                    },
+                    "required": ["path"]
                 }
-            ]
-        }))
-        .await?;
+            }
+        }
+    ]);
 
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
-    eprintln!("Logs from your program will appear here!");
+    let mut messages = vec![
+        json!({"role": "user", "content": args.prompt})
+    ];
 
-    // TODO: Uncomment the lines below to pass the first stage
-    if let Some(tool_calls) = response["choices"][0]["message"]["tool_calls"].as_array() {
-        if !tool_calls.is_empty() {
-            if let Some(function_name) = tool_calls[0]["function"]["name"].as_str() {
-                if function_name == "Read" {
-                    let args = tool_calls[0]["function"]["arguments"].as_str().unwrap(); 
-                    let args: Arguments = serde_json::from_str(args).expect("JSON was not well-formatted");
-                    println!("{}", std::fs::read_to_string(&args.path)?);
-                    
-                }
-            } 
+    loop {
+        let request_body = json!({
+            "messages": messages,
+            "model": "anthropic/claude-haiku-4.5",
+            "tools": tools,
+            
+        });
+
+        let response: Value = client.chat().create_byot(request_body).await?;
+
+        let assistant_msg = response["choices"][0]["messages"].clone();
+
+        messages.push(assistant_msg);
+        
+        if let Some(tool_calls) = assistant_msg["tool_calls"].as_array() {
+            for tool_call in tool_calls {
+                let args_str = tool_call["function"]["arguments"].as_str().unwrap();
+                let parsed_args: ReadArguments = serde_json::from_str(args_str)?;
+
+                let content = std::fs::read_to_string(&parsed_args.path)?;
+
+                messages.push(json!({
+                    "role": "tool",
+                    "tool_call_id": tool_call["id"],
+                    "content": content
+                }));
+            }
+
+            
+        } else {
+            if let Some(content) = assistant_msg["content"].as_str() {
+                println!("{}", content);
+            }
+            break;
         }
     }
-    else if let Some(content) = response["choices"][0]["message"]["content"].as_str() {
-        println!("{}", content);
-    }
-
-
-
-    Ok(())
 }
