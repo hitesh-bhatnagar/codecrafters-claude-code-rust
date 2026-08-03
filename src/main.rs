@@ -77,7 +77,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(tool_calls) = assistant_msg["tool_calls"].as_array() {
             for tool_call in tool_calls {
                 let args_str = tool_call["function"]["arguments"].as_str().unwrap();
-                let parsed_args: ReadArguments = serde_json::from_str(args_str)?;
+                let parsed_args: Arguments = serde_json::from_str(args_str)?;
 
                 let content = std::fs::read_to_string(&parsed_args.path)?;
 
