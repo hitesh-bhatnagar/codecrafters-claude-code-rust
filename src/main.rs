@@ -103,7 +103,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         
         if let Some(tool_calls) = assistant_msg["tool_calls"].as_array() {
             for tool_call in tool_calls {
-                let mut function_name = tool_call["function"]["name"].as_str().ok_or("No name")?;
+                let function_name = tool_call["function"]["name"].as_str().ok_or("No name")?;
 
                 if function_name == "Read" {
                     let args_str = tool_call["function"]["arguments"].as_str().ok_or("Missing args")?;
