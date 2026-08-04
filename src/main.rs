@@ -18,6 +18,12 @@ struct Args {
     prompt: String,
 }
 
+#[derive(Deserialize)]
+struct WriteArgs {
+    file_path: String,
+    content: String,
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
@@ -53,6 +59,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "required": ["path"]
                 }
             }
+            "function": {
+                "name": "Write",
+                "description": "Write content to a file",
+                "parameters": {
+                    "type": "object",
+                    "required": ["file_path", "content"],
+                    "properties": {
+                        "file_path": {
+                            "type": "string",
+                            "description": "The path of the file to write to"
+                        },
+                        "content": {
+                            "type": "string",
+                            "description": "The content to write to the file"
+                        }
+                    }
+                }
+            }
         }
     ]);
 
@@ -76,16 +100,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         
         if let Some(tool_calls) = assistant_msg["tool_calls"].as_array() {
             for tool_call in tool_calls {
-                let args_str = tool_call["function"]["arguments"].as_str().unwrap();
-                let parsed_args: Arguments = serde_json::from_str(args_str)?;
+                let mut function_name = tool_call["function"]["name"].as_str().unwrap().to_string();
+                if function_name == "Read" {
+                    let args_str = tool_call["function"]["arguments"].as_str()?;
+                    let parsed_args: Arguments = serde_json::from_str(args_str)?;
 
-                let content = std::fs::read_to_string(&parsed_args.path)?;
+                    let content = std::fs::read_to_string(&parsed_args.path)?;
 
-                messages.push(json!({
-                    "role": "tool",
-                    "tool_call_id": tool_call["id"],
-                    "content": content
-                }));
+                    messages.push(json!({
+                        "role": "tool",
+                        "tool_call_id": tool_call["id"],
+                        "content": content
+                    }));
+                }
+                else if function_name == "Write" {
+                    let args_str = tool_call["function"]["arguments"].as_str()?;
+                    let parsed_args: WriteArgs = serde_json::from_str(args_str)?;
+                    std::fs::write(parsed_args.path, parsed_args.content)?;
+
+                    messages.push(json!({
+                        "role": "tool",
+                        "tool_call_id": tool_call["id"],
+                        "content": "File written successfully"
+                    }));
+                }
             }
 
             
