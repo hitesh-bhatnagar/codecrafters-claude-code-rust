@@ -58,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     },
                     "required": ["path"]
                 }
-            }
+            },
             "function": {
                 "name": "Write",
                 "description": "Write content to a file",
