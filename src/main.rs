@@ -104,6 +104,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(tool_calls) = assistant_msg["tool_calls"].as_array() {
             for tool_call in tool_calls {
                 let mut function_name = tool_call["function"]["name"].as_str().unwrap().to_string();
+
                 if function_name == "Read" {
                     let args_str = tool_call["function"]["arguments"].as_str().ok_or("Missing args")?;
                     let parsed_args: Arguments = serde_json::from_str(args_str)?;
@@ -117,8 +118,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }));
                 }
                 else if function_name == "Write" {
-                    let args_str = tool_call["function"]["arguments"].as_str()?;
-                    let parsed_args: WriteArgs = serde_json::from_str(args_str).ok_or("No args")?;
+                    let args_str = tool_call["function"]["arguments"].as_str().ok_or("Missing args")?;
+                    let parsed_args: WriteArgs = serde_json::from_str(args_str)?;
                     std::fs::write(&parsed_args.file_path, &parsed_args.content)?;
 
                     messages.push(json!({
