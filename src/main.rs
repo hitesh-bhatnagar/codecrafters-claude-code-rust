@@ -24,6 +24,11 @@ struct WriteArgs {
     content: Option<String>,
 }
 
+#[derive(Deserialize, Debug)]
+struct BashArgs {
+    command: Option<String>,
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
@@ -80,6 +85,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "Bash",
+                "description": "Execute a shell command",
+                "parameters": {
+                    "type": "object",
+                    "required": ["command"],
+                    "properties": {
+                        "command": {
+                            "type": "string",
+                            "description": "The command to execute"
+                        }
+                    }
+                }
+            }
         }
     ]);
 
@@ -131,6 +153,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "tool_call_id": tool_call["id"],
                         "content": "File written successfully"
                     }));
+                }
+
+                else if function_name == "Bash" {
+                    let args_str = tool_call["function"]["arguments"].as_str().ok_or("Missing args")?;
+                    let parsed_args: BashArgs = serde_json::from_str(args_str)?;
+
+                    let command = parsed_args.command.as_ref().ok_or("Bash missing command")?;
+
+                    let output = std::process::Command::new("sh")
+                        .arg("-c")
+                        .arg(command)
+                        .output()?;
+
+                    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+                    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+
+                    let result = if output.status.success() {
+                        stdout
+                    } else {
+                        stderr
+                    };
+                    
+                    messages.push(json!({
+                        "role": "tool",
+                        "tool_call_id": tool_call["id"],
+                        "content": result
+                    }));
+                    
                 }
             }
 
