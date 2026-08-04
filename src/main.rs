@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
 struct Arguments {
-    path: String,
+    path: Option<String>,
 }
 
 
@@ -20,8 +20,8 @@ struct Args {
 
 #[derive(Deserialize)]
 struct WriteArgs {
-    file_path: String,
-    content: String,
+    file_path: Option<String>,
+    content: Option<String>,
 }
 
 #[tokio::main]
@@ -58,7 +58,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     },
                     "required": ["path"]
                 }
-            },
+            }
+        },
+        {
+            "type": "function",
             "function": {
                 "name": "Write",
                 "description": "Write content to a file",
@@ -102,7 +105,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             for tool_call in tool_calls {
                 let mut function_name = tool_call["function"]["name"].as_str().unwrap().to_string();
                 if function_name == "Read" {
-                    let args_str = tool_call["function"]["arguments"].as_str()?;
+                    let args_str = tool_call["function"]["arguments"].as_str().ok_or("Missing args")?;
                     let parsed_args: Arguments = serde_json::from_str(args_str)?;
 
                     let content = std::fs::read_to_string(&parsed_args.path)?;
@@ -115,8 +118,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 else if function_name == "Write" {
                     let args_str = tool_call["function"]["arguments"].as_str()?;
-                    let parsed_args: WriteArgs = serde_json::from_str(args_str)?;
-                    std::fs::write(parsed_args.path, parsed_args.content)?;
+                    let parsed_args: WriteArgs = serde_json::from_str(args_str).ok_or("No args")?;
+                    std::fs::write(&parsed_args.file_path, &parsed_args.content)?;
 
                     messages.push(json!({
                         "role": "tool",
