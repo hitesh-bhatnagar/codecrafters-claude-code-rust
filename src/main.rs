@@ -103,13 +103,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         
         if let Some(tool_calls) = assistant_msg["tool_calls"].as_array() {
             for tool_call in tool_calls {
-                let mut function_name = tool_call["function"]["name"].as_str().unwrap().to_string();
+                let mut function_name = tool_call["function"]["name"].as_str().ok_or("No name")?;
 
                 if function_name == "Read" {
                     let args_str = tool_call["function"]["arguments"].as_str().ok_or("Missing args")?;
                     let parsed_args: Arguments = serde_json::from_str(args_str)?;
 
-                    let content = std::fs::read_to_string(&parsed_args.path)?;
+                    let path = parsed_args.path.as_ref().ok_or("Read missing path")?;
+                    let content = std::fs::read_to_string(path)?;
 
                     messages.push(json!({
                         "role": "tool",
@@ -120,7 +121,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 else if function_name == "Write" {
                     let args_str = tool_call["function"]["arguments"].as_str().ok_or("Missing args")?;
                     let parsed_args: WriteArgs = serde_json::from_str(args_str)?;
-                    std::fs::write(&parsed_args.file_path, &parsed_args.content)?;
+
+                    let path = parsed_args.file_path.as_ref().ok_or("Write missing path")?;
+                    let content = parsed_args.content.as_ref().ok_or("Write missing content")?;
+                    std::fs::write(path, content)?;
 
                     messages.push(json!({
                         "role": "tool",
